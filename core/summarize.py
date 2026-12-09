@@ -1,0 +1,72 @@
+from langchain_ollama import ChatOllama
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_core.runnables import RunnablePassthrough, RunnableLambda
+
+import os
+
+def get_llm():
+    return ChatOllama(model="qwen3:4b-instruct-2507-q4_K_M", temperature=0.3)
+
+def split_transcript(transcript: str) -> list:
+    spliter = RecursiveCharacterTextSplitter(
+        chunk_size=2500,
+        chunk_overlap=200,
+    )
+
+    return spliter.split_text(transcript)
+
+def summarize(transcript:str) -> str:
+    llm = get_llm()
+    map_prompt = ChatPromptTemplate.from_messages(
+        [
+            ("summary", "SUmmarize this protion os the metting transcript concisely"),
+            ("human", "{text}"),
+        ]
+    )
+    map_chain = map_prompt | llm | StrOutputParser()
+
+    chunks = split_transcript(transcript)
+
+    chunk_summaries = [ map_chain.invoke({"text" : chunk}) for chunk in chunks]
+
+    combined = "\n\n".join(chunk_summaries)
+
+    combined_prompt = ChatPromptTemplate.from_message(
+        [
+            (
+                "system",
+                "you are an expert metting summarizer. Combine this partial summaries"
+                "into one final professional metting summary in bullet points"
+            ),
+            ("humman","{text}"),
+        ]
+    )
+
+    combined_chain = (
+        RunnablePassthrough() | RunnableLambda(lambda x:{"text":x}) | combined_prompt | llm | StrOutputParser()
+    )
+
+    return combined_chain.invoke(combined)
+
+
+def generate_title(transcript: str) -> str:
+    llm = get_llm()
+
+    title_chain = (
+        RunnablePassthrough() | RunnableLambda(lambda x:{"text":x}) |
+        ChatPromptTemplate.from_messages([
+            (
+                "System",
+                "Based on the meetting transcript, generate a short professtional meeting title"
+                "(max 8 words). only return title, nothing else"
+            ),
+            ("human",{"text"}),
+        ])
+        | llm | StrOutputParser()
+    )
+
+    return title_chain.invoke(transcript[:2000])
+
+
