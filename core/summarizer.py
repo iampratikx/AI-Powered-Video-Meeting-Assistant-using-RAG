@@ -10,18 +10,18 @@ def get_llm():
     return ChatOllama(model="qwen3:4b-instruct-2507-q4_K_M", temperature=0.3)
 
 def split_transcript(transcript: str) -> list:
-    spliter = RecursiveCharacterTextSplitter(
+    splitter = RecursiveCharacterTextSplitter(
         chunk_size=2500,
         chunk_overlap=200,
     )
 
-    return spliter.split_text(transcript)
+    return splitter.split_text(transcript)
 
 def summarize(transcript:str) -> str:
     llm = get_llm()
     map_prompt = ChatPromptTemplate.from_messages(
         [
-            ("summary", "SUmmarize this protion os the metting transcript concisely"),
+            ("system", "Summarize this protion os the meeting transcript concisely"),
             ("human", "{text}"),
         ]
     )
@@ -33,14 +33,14 @@ def summarize(transcript:str) -> str:
 
     combined = "\n\n".join(chunk_summaries)
 
-    combined_prompt = ChatPromptTemplate.from_message(
+    combined_prompt = ChatPromptTemplate.from_messages(
         [
             (
                 "system",
-                "you are an expert metting summarizer. Combine this partial summaries"
+                "you are an expert metting summarizer. Combine this portion summaries"
                 "into one final professional metting summary in bullet points"
             ),
-            ("humman","{text}"),
+            ("human","{text}"),
         ]
     )
 
@@ -58,11 +58,11 @@ def generate_title(transcript: str) -> str:
         RunnablePassthrough() | RunnableLambda(lambda x:{"text":x}) |
         ChatPromptTemplate.from_messages([
             (
-                "System",
+                "system",
                 "Based on the meetting transcript, generate a short professtional meeting title"
                 "(max 8 words). only return title, nothing else"
             ),
-            ("human",{"text"}),
+            ("human", "{text}"),
         ])
         | llm | StrOutputParser()
     )
