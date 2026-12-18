@@ -59,7 +59,7 @@ def convert_to_wav(input_path: str) -> str:
 
 def chunk_audio(wav_path: str, chunk_minutes: int = 1) -> list:
     audio = AudioSegment.from_wav(wav_path)
-    chunk_ms = chunk_minutes *60 *1000
+    chunk_ms = chunk_minutes *60 *4000
 
     chunks = []
 
